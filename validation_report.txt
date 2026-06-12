@@ -1,0 +1,166 @@
+Validation Report: Airflow Data Quality Checks for Titanic Dataset
+================================================================
+
+Project
+-------
+Implement Data Quality Checks in an Airflow DAG
+
+Dataset
+-------
+Name: Titanic passenger dataset
+Source URL:
+https://raw.githubusercontent.com/datasciencedojo/datasets/master/titanic.csv
+
+Dataset rationale:
+The Titanic dataset is publicly available and contains realistic data quality considerations,
+including missing values in nullable fields such as Age, Cabin, and Embarked. It is useful
+for demonstrating critical validation rules on downstream analytics fields such as passenger
+identifier, survival status, passenger class, sex, age, and fare.
+
+DAG File
+--------
+dags/data_quality_dag.py
+
+DAG ID
+------
+data_quality_checks_titanic
+
+Validation Checks Implemented
+-----------------------------
+1. schema_and_row_count_check
+   - Confirms the dataset is not empty.
+   - Confirms required columns are present.
+
+2. critical_non_null_check
+   - Enforces non-null values for:
+     PassengerId, Survived, Pclass, Name, Sex.
+
+3. passenger_id_uniqueness_check
+   - Ensures PassengerId behaves as a unique primary key.
+
+4. allowed_categorical_values_check
+   - Enforces valid domain values:
+     Survived in {0, 1}
+     Pclass in {1, 2, 3}
+     Sex in {male, female}
+     Embarked in {C, Q, S} when non-null.
+
+5. numeric_range_check
+   - Enforces:
+     Age between 0 and 100 when non-null.
+     Fare between 0 and 600 when non-null.
+
+Local Execution Steps
+---------------------
+Option A: Astro CLI
+
+1. Create or use an Astro project:
+   astro dev init
+
+2. Copy the DAG:
+   cp dags/data_quality_dag.py <astro_project>/dags/data_quality_dag.py
+
+3. Add pandas to requirements.txt:
+   pandas>=2.0.0
+
+4. Start Airflow:
+   astro dev start
+
+5. Trigger the DAG from the Airflow UI or CLI:
+   astro dev run dags trigger data_quality_checks_titanic
+
+
+Option B: Local Airflow
+
+1. Install dependencies:
+   pip install apache-airflow pandas
+
+2. Place the DAG in your Airflow dags folder:
+   cp dags/data_quality_dag.py $AIRFLOW_HOME/dags/data_quality_dag.py
+
+3. Trigger the DAG:
+   airflow dags trigger data_quality_checks_titanic
+
+
+Expected Successful Check Logs
+------------------------------
+The pass_* tasks validate the original public dataset without intentionally injected issues.
+
+Sample successful logs:
+
+[INFO] Ingested dataset successfully: rows=891, columns=12, output=/tmp/airflow_data_quality_titanic/titanic_raw.csv
+
+[INFO] Prepared pass dataset at /tmp/airflow_data_quality_titanic/titanic_pass.csv with 891 rows.
+
+[INFO] [PASSED] schema_and_row_count_check
+Task: pass_schema_and_row_count_check
+Result: SUCCESS
+
+[INFO] [PASSED] critical_non_null_check
+Task: pass_critical_non_null_check
+Result: SUCCESS
+
+[INFO] [PASSED] passenger_id_uniqueness_check
+Task: pass_passenger_id_uniqueness_check
+Result: SUCCESS
+
+[INFO] [PASSED] allowed_categorical_values_check
+Task: pass_allowed_categorical_values_check
+Result: SUCCESS
+
+[INFO] [PASSED] numeric_range_check
+Task: pass_numeric_range_check
+Result: SUCCESS
+
+
+Expected Failed Check Logs
+--------------------------
+The fail_* tasks validate an intentionally corrupted copy of the dataset.
+
+Sample failed logs:
+
+[INFO] Prepared intentionally failing dataset at /tmp/airflow_data_quality_titanic/titanic_fail.csv with 892 rows.
+
+[INFO] [PASSED] schema_and_row_count_check
+Task: fail_schema_and_row_count_check
+Result: SUCCESS
+Reason: The corrupted file still contains all required columns and is not empty.
+
+[ERROR] [FAILED] critical_non_null_check: PassengerId has 1 null value(s) | Name has 1 null value(s)
+Task: fail_critical_non_null_check
+Result: FAILED
+
+[ERROR] [FAILED] passenger_id_uniqueness_check: PassengerId has 2 duplicate row occurrence(s); sample duplicate IDs=[1.0]
+Task: fail_passenger_id_uniqueness_check
+Result: FAILED
+
+[ERROR] [FAILED] allowed_categorical_values_check: Survived contains invalid value(s): [3] | Pclass contains invalid value(s): [9] | Sex contains invalid value(s): ['unknown'] | Embarked contains invalid value(s): ['X']
+Task: fail_allowed_categorical_values_check
+Result: FAILED
+
+[ERROR] [FAILED] numeric_range_check: Age has 1 value(s) outside range 0-100 | Fare has 1 value(s) outside range 0-600
+Task: fail_numeric_range_check
+Result: FAILED
+
+
+Failure Handling
+----------------
+Each validation task uses AirflowFailException. When a rule violation is detected:
+
+1. The failing check logs a clear error message.
+2. The task state becomes FAILED in Airflow.
+3. The DAG run is marked failed if any validation task fails.
+4. The specific failing task name and validation reason are visible in Airflow task logs.
+
+
+Task Comment for Submission
+---------------------------
+GitHub Repository Link:
+<https://github.com/suhasi-gadge/Data-Quality-Checks-in-an-Airflow-DAG>
+
+I have implemented an Airflow DAG for automated data quality validation using a public Titanic passenger dataset. The repository includes:
+
+- dags/data_quality_dag.py
+- validation_report.txt
+
+The DAG simulates ingestion from a public CSV source, applies five data quality checks using PythonOperator and pandas, and demonstrates both successful validation and intentional failure scenarios. Failed checks raise AirflowFailException and clearly log which rule failed and why.
